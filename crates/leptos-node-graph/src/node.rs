@@ -161,11 +161,16 @@ where
     );
 
     // Measure ports div offset from node top — exact, no padding math needed.
-    // Re-derives when node height changes (triggered by header/body resize).
-    let ports_y_offset = Signal::derive(move || {
-        let _nh = node_h.get(); // track node size changes to re-derive
+    // Re-measures when node height changes (triggered by header/body resize).
+    // A Memo, not a derived signal: every anchor's position effect reads this,
+    // and `offset_top` forces layout, so a derived signal cost one forced layout
+    // per anchor instead of one per node. The Memo also stops anchors
+    // re-measuring when the offset is unchanged.
+    let ports_y_offset: Signal<f64> = Memo::new(move |_| {
+        let _nh = node_h.get(); // track node size changes to re-measure
         ports_ref.with(|el| el.as_ref().map(|e| e.offset_top() as f64).unwrap_or(0.0))
-    });
+    })
+    .into();
     let node_width = Signal::derive(move || node_w.get());
 
     // Viewport visibility: does this node's rect intersect the visible canvas
