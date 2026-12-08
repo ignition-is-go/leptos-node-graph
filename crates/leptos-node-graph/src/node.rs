@@ -79,10 +79,11 @@ pub fn Node<N, P, C, T>(
     /// lives as long as the component does.
     #[prop(optional)]
     width: Option<RwSignal<Option<f64>>>,
-    /// Declared node size. When set, the node renders at exactly this size and
-    /// reports it to the registry without measuring the DOM; content that does
-    /// not fit is the caller's to clip, and the node itself lets overlays
-    /// (expanded fields, menus) escape its box.
+    /// Declared node size. When set, the node renders at this width and at least
+    /// this height, and reports the declared size to the registry without
+    /// measuring the DOM. Content the caller lets grow past it (an expanded
+    /// field) makes the node taller while it lasts, without changing the size
+    /// the registry reports.
     #[prop(optional, into)]
     size: Option<Signal<Size>>,
 ) -> impl IntoView
@@ -485,21 +486,18 @@ where
         // A dragged width wins; otherwise the theme's fixed width if it sets one
         // (body content elides via the node's `overflow: hidden`); otherwise size
         // to content above min-width.
-        let (width, overflow) = match (size.map(|s| s.get()), width.get()) {
-            (Some(s), _) => (
-                format!("width: {}px; height: {}px;", s.width, s.height),
-                "visible",
-            ),
-            (None, Some(w)) => (format!("width: {w}px;"), "hidden"),
-            (None, None) if ns.width.is_empty() => (String::new(), "hidden"),
-            (None, None) => (format!("width: {};", ns.width), "hidden"),
+        let width = match (size.map(|s| s.get()), width.get()) {
+            (Some(s), _) => format!("width: {}px; min-height: {}px;", s.width, s.height),
+            (None, Some(w)) => format!("width: {w}px;"),
+            (None, None) if ns.width.is_empty() => String::new(),
+            (None, None) => format!("width: {};", ns.width),
         };
 
         format!(
             "position: absolute; left: {}px; top: {}px; \
              background: {}; border: {}; border-radius: {}; \
              min-width: {}; {width} box-shadow: {shadow}; user-select: none; \
-             opacity: {opacity}; overflow: {overflow}; cursor: {cursor}; {outline}",
+             opacity: {opacity}; overflow: hidden; cursor: {cursor}; {outline}",
             pos.x, pos.y, ns.background, ns.border, ns.border_radius, ns.min_width,
         )
     };
