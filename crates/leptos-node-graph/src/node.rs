@@ -79,6 +79,13 @@ pub fn Node<N, P, C, T>(
     /// lives as long as the component does.
     #[prop(optional)]
     width: Option<RwSignal<Option<f64>>>,
+    /// Declared node size. When set, the node renders at this width and at least
+    /// this height, and reports the declared size to the registry without
+    /// measuring the DOM. Content the caller lets grow past it (an expanded
+    /// field) makes the node taller while it lasts, without changing the size
+    /// the registry reports.
+    #[prop(optional, into)]
+    size: Option<Signal<Size>>,
 ) -> impl IntoView
 where
     N: NodeId,
@@ -108,6 +115,10 @@ where
     // observer below still covers size changes we can't see, i.e. content.
     let measured = RwSignal::new(Size::default());
     Effect::new(move || {
+        if let Some(size) = size {
+            measured.set(size.get());
+            return;
+        }
         let _explicit_width = width.get();
         if let Some(el) = node_ref.get() {
             let (w, h) = (el.offset_width() as f64, el.offset_height() as f64);
@@ -123,7 +134,8 @@ where
     // the border width depending on which effect ran last.
     Effect::new(move || {
         let (w, h) = (obs_w.get(), obs_h.get());
-        if (w > 0.0 || h > 0.0)
+        if size.is_none()
+            && (w > 0.0 || h > 0.0)
             && let Some(el) = node_ref.get_untracked()
         {
             measured.set(Size::new(
@@ -474,10 +486,11 @@ where
         // A dragged width wins; otherwise the theme's fixed width if it sets one
         // (body content elides via the node's `overflow: hidden`); otherwise size
         // to content above min-width.
-        let width = match width.get() {
-            Some(w) => format!("width: {w}px;"),
-            None if ns.width.is_empty() => String::new(),
-            None => format!("width: {};", ns.width),
+        let width = match (size.map(|s| s.get()), width.get()) {
+            (Some(s), _) => format!("width: {}px; min-height: {}px;", s.width, s.height),
+            (None, Some(w)) => format!("width: {w}px;"),
+            (None, None) if ns.width.is_empty() => String::new(),
+            (None, None) => format!("width: {};", ns.width),
         };
 
         format!(
