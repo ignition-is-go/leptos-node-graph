@@ -79,6 +79,12 @@ pub fn Node<N, P, C, T>(
     /// lives as long as the component does.
     #[prop(optional)]
     width: Option<RwSignal<Option<f64>>>,
+    /// Declared node size. When set, the node renders at exactly this size and
+    /// reports it to the registry without measuring the DOM; content that does
+    /// not fit is the caller's to clip, and the node itself lets overlays
+    /// (expanded fields, menus) escape its box.
+    #[prop(optional, into)]
+    size: Option<Signal<Size>>,
 ) -> impl IntoView
 where
     N: NodeId,
@@ -108,6 +114,10 @@ where
     // observer below still covers size changes we can't see, i.e. content.
     let measured = RwSignal::new(Size::default());
     Effect::new(move || {
+        if let Some(size) = size {
+            measured.set(size.get());
+            return;
+        }
         let _explicit_width = width.get();
         if let Some(el) = node_ref.get() {
             let (w, h) = (el.offset_width() as f64, el.offset_height() as f64);
@@ -123,7 +133,8 @@ where
     // the border width depending on which effect ran last.
     Effect::new(move || {
         let (w, h) = (obs_w.get(), obs_h.get());
-        if (w > 0.0 || h > 0.0)
+        if size.is_none()
+            && (w > 0.0 || h > 0.0)
             && let Some(el) = node_ref.get_untracked()
         {
             measured.set(Size::new(
@@ -474,17 +485,21 @@ where
         // A dragged width wins; otherwise the theme's fixed width if it sets one
         // (body content elides via the node's `overflow: hidden`); otherwise size
         // to content above min-width.
-        let width = match width.get() {
-            Some(w) => format!("width: {w}px;"),
-            None if ns.width.is_empty() => String::new(),
-            None => format!("width: {};", ns.width),
+        let (width, overflow) = match (size.map(|s| s.get()), width.get()) {
+            (Some(s), _) => (
+                format!("width: {}px; height: {}px;", s.width, s.height),
+                "visible",
+            ),
+            (None, Some(w)) => (format!("width: {w}px;"), "hidden"),
+            (None, None) if ns.width.is_empty() => (String::new(), "hidden"),
+            (None, None) => (format!("width: {};", ns.width), "hidden"),
         };
 
         format!(
             "position: absolute; left: {}px; top: {}px; \
              background: {}; border: {}; border-radius: {}; \
              min-width: {}; {width} box-shadow: {shadow}; user-select: none; \
-             opacity: {opacity}; overflow: hidden; cursor: {cursor}; {outline}",
+             opacity: {opacity}; overflow: {overflow}; cursor: {cursor}; {outline}",
             pos.x, pos.y, ns.background, ns.border, ns.border_radius, ns.min_width,
         )
     };
