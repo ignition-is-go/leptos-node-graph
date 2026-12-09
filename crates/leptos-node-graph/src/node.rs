@@ -43,6 +43,12 @@ pub struct NodeElement(pub NodeRef<leptos::html::Div>);
 #[derive(Clone, Copy)]
 pub struct NodeVisible(pub Signal<bool>);
 
+/// A node's declared port positions, provided to its anchors when the node is
+/// given `port_positions`. Each anchor asks for its own offset from the node's
+/// top-left corner; `None` falls back to measuring the anchor's dot.
+#[derive(Clone)]
+pub(crate) struct NodePortPositions<P: PortId>(pub Callback<P, Option<Position>>);
+
 #[component]
 pub fn Node<N, P, C, T>(
     id: N,
@@ -86,6 +92,11 @@ pub fn Node<N, P, C, T>(
     /// the registry reports.
     #[prop(optional, into)]
     size: Option<Signal<Size>>,
+    /// Declared port positions, as offsets from the node's top-left corner.
+    /// Anchors place their wire ends here instead of measuring their dots, and
+    /// follow it reactively: signals read inside the callback re-place them.
+    #[prop(optional, into)]
+    port_positions: Option<Callback<P, Option<Position>>>,
 ) -> impl IntoView
 where
     N: NodeId,
@@ -240,6 +251,9 @@ where
     provide_context(ctx);
     provide_context(NodeVisible(in_viewport.into()));
     provide_context(NodeElement(node_ref));
+    if let Some(port_positions) = port_positions {
+        provide_context(NodePortPositions(port_positions));
+    }
 
     // Register node
     let initial_pos = position.get_untracked();
