@@ -214,8 +214,19 @@ where
     let reg_pos = registry.clone();
     let id_pos = id.clone();
 
+    let declared = use_context::<crate::node::NodePortPositions<P>>();
     Effect::new(move || {
         let node_pos = node_ctx.position.get();
+        if let Some(offset) = declared
+            .as_ref()
+            .and_then(|declared| declared.0.run(id_pos.clone()))
+        {
+            if reg_pos.drag_state.with_untracked(|ds| ds.is_none()) {
+                let canvas_pos = Position::new(node_pos.x + offset.x, node_pos.y + offset.y);
+                reg_pos.queue_port_measurement(id_pos.clone(), canvas_pos, offset);
+            }
+            return;
+        }
         let _ports_y = node_ctx.ports_y_offset.get();
         let _node_width = node_ctx.node_width.get();
         let _ports_revision = node_ctx.ports_revision.get();
