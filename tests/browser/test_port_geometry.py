@@ -61,6 +61,40 @@ class PortGeometryTests(unittest.TestCase):
                     page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
                 self.assertEqual(page.evaluate("window.geometryReads"), 0)
                 settled()
+            # A declared port can coexist with a measured fallback port. Its
+            # offset is authoritative even when deliberately unlike the dot.
+            def declared_settled(offset):
+                page.wait_for_function("""([x, y]) => {
+                    const positions = Object.fromEntries(document.querySelector('#geometry').textContent.split(';').map(p => {
+                        const [id, xy] = p.split(':'); return [id, xy.split(',').map(Number)];
+                    }));
+                    const node = document.querySelector('[data-node]');
+                    const origin = [parseFloat(node.style.left), parseFloat(node.style.top)];
+                    const row = [...document.querySelectorAll('[data-anchor]')].find(row => row.textContent.trim() === 'b');
+                    const dot = row.querySelector('[data-anchor-dot]').getBoundingClientRect();
+                    const rect = node.getBoundingClientRect();
+                    const m = new DOMMatrix(getComputedStyle(document.querySelector('.node-editor__canvas')).transform);
+                    const measured = [(dot.x + dot.width/2 - rect.x)/m.a + origin[0], (dot.y + dot.height/2 - rect.y)/m.d + origin[1]];
+                    return positions.a.every((v, i) => Math.abs(v - origin[i] - [x, y][i]) < 1)
+                        && positions.b.every((v, i) => Math.abs(v - measured[i]) < 1);
+                }""", arg=offset)
+
+            page.locator('#toggle-declared').click()
+            declared_settled([40, 60])
+            page.locator('#shift-declared').click()
+            declared_settled([55, 75])
+            for action in [None, 'resize-body', 'reverse-ports']:
+                if action:
+                    page.locator('#' + action).click()
+                    declared_settled([55, 75])
+                page.evaluate('window.geometryReads = 0')
+                for _ in range(5):
+                    page.locator('#move-node').click()
+                    page.evaluate('() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
+                self.assertEqual(page.evaluate('window.geometryReads'), 0)
+                declared_settled([55, 75])
+            page.locator('#toggle-declared').click()
+            settled()
             self.assertEqual(errors, [])
             browser.close()
 

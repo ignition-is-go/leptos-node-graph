@@ -216,7 +216,17 @@ where
 
     let reg_measure = registry.clone();
     let measured_offset = RwSignal::new(None::<Position>);
+    let declared = use_context::<crate::node::NodePortPositions<P>>();
+    let declared_measure = declared.clone();
+    let id_measure = id.clone();
     Effect::new(move || {
+        if declared_measure
+            .as_ref()
+            .and_then(|declared| declared.0.run(id_measure.clone()))
+            .is_some()
+        {
+            return;
+        }
         let _ports_y = node_ctx.ports_y_offset.get();
         let _node_width = node_ctx.node_width.get();
         let _ports_revision = node_ctx.ports_revision.get();
@@ -247,7 +257,11 @@ where
     // per anchor while unrelated nodes are still writing their positions.
     Effect::new(move || {
         let node_pos = node_ctx.position.get();
-        let Some(offset) = measured_offset.get() else {
+        let Some(offset) = declared
+            .as_ref()
+            .and_then(|declared| declared.0.run(id_pos.clone()))
+            .or_else(|| measured_offset.get())
+        else {
             return;
         };
         if reg_pos.drag_state.with_untracked(|ds| ds.is_some()) {

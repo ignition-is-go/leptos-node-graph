@@ -8,10 +8,14 @@ pub fn PortGeometryRegression() -> impl IntoView {
     let position = RwSignal::new(Position::new(100.0, 100.0));
     let tall = RwSignal::new(false);
     let reverse = RwSignal::new(false);
+    let declared = RwSignal::new(false);
+    let shift = RwSignal::new(0.0);
     view! {
         <button id="move-node" on:click=move |_| position.update(|p| {p.x += 20.0; p.y += 10.0;})>"Move"</button>
         <button id="resize-body" on:click=move |_| tall.update(|v| *v = !*v)>"Resize"</button>
         <button id="reverse-ports" on:click=move |_| reverse.update(|v| *v = !*v)>"Reverse"</button>
+        <button id="toggle-declared" on:click=move |_| declared.update(|v| *v = !*v)>"Declare a"</button>
+        <button id="shift-declared" on:click=move |_| shift.update(|v| *v += 15.0)>"Shift a"</button>
         <div style="width:900px;height:600px">
             <NodeEditor
                 config=EditorConfig::default()
@@ -22,6 +26,10 @@ pub fn PortGeometryRegression() -> impl IntoView {
                 <Node
                     id="node".to_string()
                     position=position
+                    port_positions=Callback::new(move |id: String| {
+                        (id == "a" && declared.get())
+                            .then(|| Position::new(40.0 + shift.get(), 60.0 + shift.get()))
+                    })
                     _marker={PhantomData::<(String, String, DemoPort)>}
                     header={Box::new(|| "Geometry".into_any())}
                     body={Box::new(move || view! {<div style:height=move || if tall.get() {"100px"} else {"20px"}>"Body"</div>}.into_any())}

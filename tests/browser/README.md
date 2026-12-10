@@ -22,3 +22,6 @@ overrides the URL). This asserts actual registered pin positions against the
 rendered dots before/after server-style node movement, body resize and keyed
 port reordering. Instrumented DOM getters reject geometry reads during
 position-only updates; there are no timing-based performance thresholds.
+The same fixture also mixes a declared port offset with a measured fallback,
+checks reactive declared-offset changes, and switches back to measurement after
+moving, resizing and reordering rows.
